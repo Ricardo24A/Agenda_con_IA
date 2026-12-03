@@ -1,10 +1,10 @@
-# Agenda del consultorio
+# Agenda con IA
 
-Primer paso del piloto. Es una agenda local para un solo recurso de atención y usa datos de prueba. Los horarios de demostración en Ecuador son de lunes a viernes, de 09:00 a 12:00 y de 14:00 a 17:00. Los servicios de ejemplo son revisión de 30 minutos y limpieza de 45 minutos.
+Piloto web para un consultorio pequeño con una recepcionista y una agenda compartida. FastAPI sirve el panel web, la API y el asistente. SQLite conserva la información en la computadora que ejecuta el piloto.
 
 ## Iniciar en Windows
 
-Abre PowerShell en esta carpeta. Con Python 3.13 puedes usar estos comandos.
+Desde PowerShell en la carpeta del proyecto, con Python 3.13:
 
 ```powershell
 python -m venv .venv
@@ -12,26 +12,47 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Si FastAPI y Uvicorn ya están instalados en tu Python, puedes arrancar directamente con `python -m uvicorn app:app --host 127.0.0.1 --port 8000`. Abre [la consola interactiva](http://127.0.0.1:8000/docs) mientras el servidor esté activo. La base local se crea en `data/agenda.sqlite3`.
+Si los requisitos ya están instalados, ejecuta `python -m uvicorn app:app --host 127.0.0.1 --port 8000`. Abre [el panel web](http://127.0.0.1:8000/) o [la documentación de la API](http://127.0.0.1:8000/docs). La base local está en `data/agenda.sqlite3` y se conserva al reiniciar. Las bases, los entornos locales y los archivos de credenciales están excluidos del repositorio.
 
-## Probar una cita
+## Probar por módulos
 
-1. Ejecuta **GET /disponibilidad** con una fecha futura de lunes a viernes en formato `AAAA-MM-DD` y el servicio `limpieza`.
-2. Copia un valor de `horarios` y envía **POST /citas** con este cuerpo. Reemplaza el valor de `inicio` por el horario que copiaste.
+1. **Agenda.** Selecciona una fecha entre semana, crea una cita ficticia, consulta la disponibilidad, reprograma y cancela. El identificador se conserva al reprogramar y el turno vuelve a estar libre al cancelar. La jornada de ejemplo es de lunes a viernes, de 09:00 a 12:00 y de 14:00 a 17:00, en hora de Ecuador.
+2. **Configuración.** Edita la duración de un servicio, cambia las horas de atención o agrega un bloqueo desde Agenda. Verifica que el horario desaparece de la disponibilidad.
+3. **Simulador.** Escribe «Quiero una limpieza el próximo lunes», elige un turno, escribe un nombre ficticio y confirma con «sí». Consulta la cita en Agenda. Desde el mismo chat puedes usar «confirmar», «cancelar» o «reprogramar».
+4. **Conversaciones.** Escribe «recepción» en el simulador. Abre la bandeja, responde como recepción y revisa la respuesta en el simulador con **Actualizar**. Usa **Devolver al asistente** para retomar el flujo automático.
+5. **Recordatorios.** Reserva una cita desde el simulador y escribe «recordar». Elige la cita y confirma. En Recordatorios pulsa **Simular envío** y verifica el mensaje en el simulador.
+6. **WhatsApp de prueba.** Configura los valores de Meta descritos abajo y repite el mismo flujo desde un destinatario verificado.
 
-   ```json
-   {
-     "servicio": "limpieza",
-     "inicio": "2030-01-07T09:00:00-05:00",
-     "referencia": "Paciente de prueba"
-   }
-   ```
+## Modelo local opcional
 
-3. Ejecuta **GET /citas** con la misma fecha y comprueba que aparece la reserva. Repite el **POST /citas** y comprueba que devuelve `409` porque el horario ya está ocupado.
-4. Pasa el ID de la cita a **POST /citas/{cita_id}/cancelar**. Vuelve a consultar la disponibilidad y verifica que el horario reaparece.
+El simulador funciona con reglas en español desde el primer arranque. Si Ollama está instalado, configura `$env:AGENDA_OLLAMA_MODEL` con el nombre de un modelo descargado y reinicia FastAPI. Cuando faltan datos en una solicitud, el asistente puede usar ese modelo como apoyo para interpretar el servicio, la fecha o el horario. El backend siempre valida la disponibilidad y exige confirmación antes de guardar un cambio.
 
-## Pruebas automatizadas
+## Número de prueba de WhatsApp
 
-Ejecuta `python -m unittest -v` desde esta carpeta con el entorno que tiene instalados los requisitos. Las pruebas crean bases de datos temporales y cubren persistencia, solapamientos, solicitudes simultáneas, cancelación y horarios inválidos.
+Crea una app con el caso de uso de WhatsApp y agrega tus teléfonos de prueba según la [guía oficial de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started/). Define estas variables en la sesión local que inicia Uvicorn.
 
-El siguiente paso del piloto es conectar un chat de prueba a estas mismas operaciones de agenda.
+| Variable | Valor |
+| --- | --- |
+| `AGENDA_PANEL_PASSWORD` | Contraseña que elijas para el usuario `recepcion`, con al menos 12 caracteres. |
+| `AGENDA_WHATSAPP_NUMBER_ID` | ID del número de prueba de Meta. |
+| `AGENDA_WHATSAPP_TOKEN` | Token temporal del entorno de prueba. |
+| `AGENDA_WHATSAPP_VERIFY_TOKEN` | Cadena aleatoria propia para verificar el webhook. |
+| `AGENDA_WHATSAPP_APP_SECRET` | Secreto de la aplicación de Meta para verificar firmas. |
+| `AGENDA_WHATSAPP_GRAPH_VERSION` | Versión indicada en el ejemplo de Meta para tu app, en formato `vXX.X`. |
+| `AGENDA_WHATSAPP_DESTINATARIOS` | Entre uno y cinco números verificados, separados por coma, con código de país y sin el símbolo `+`. |
+| `AGENDA_WHATSAPP_RECORDATORIO_PLANTILLA` | Opcional. Nombre de una plantilla de utilidad aprobada con dos parámetros de texto, fecha y hora. |
+| `AGENDA_WHATSAPP_RECORDATORIO_IDIOMA` | Opcional. Código de idioma exacto de la plantilla. El valor inicial es `es`. |
+
+Inicia Uvicorn con `--host 127.0.0.1 --port 8000 --no-access-log` y comparte con Meta la URL HTTPS temporal que termina en `/webhooks/whatsapp`. Suscribe el campo `messages` y usa el token de verificación que elegiste. El panel pide el usuario `recepcion` y la contraseña configurada. El callback valida la firma de Meta y solo procesa mensajes de los destinatarios de prueba autorizados. Inicia el primer intercambio con el mensaje de prueba de Meta.
+
+Con una plantilla configurada, el servidor procesa recordatorios dentro de las 24 horas previas a una cita de WhatsApp cuando hay permiso del destinatario. El proceso requiere que la computadora y el servidor estén activos. La lista de recordatorios indica si Meta aceptó el envío o si requiere revisión.
+
+Durante el piloto usa citas ficticias y mantén la API local mientras pruebas la interfaz. La plataforma opera con una agenda y un proceso de Uvicorn.
+
+## Pruebas y commits
+
+```powershell
+python -m unittest -v
+```
+
+Las pruebas usan bases temporales y un proveedor de WhatsApp simulado. Separamos el historial por cambios verificables con mensajes como `feat(agenda): agregar reprogramación`, `fix(chat): conservar el turno elegido` y `docs(piloto): explicar la prueba local`.
