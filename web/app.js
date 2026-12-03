@@ -336,4 +336,3 @@ $("#bloqueos").addEventListener("click", (e) => {
   });
 });
 window.addEventListener("hashchange", cambiarVista);
-cambiarVista();

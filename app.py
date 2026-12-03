@@ -9,6 +9,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from agenda import Agenda, ZONA
+from asistente import Asistente
+from chat_api import rutas_chat
 
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -51,15 +53,22 @@ def rango(fecha: date, hasta: date | None) -> date:
 
 def crear_app(ruta: Path) -> FastAPI:
     agenda = Agenda(ruta)
+    asistente = Asistente(agenda)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         agenda.inicializar()
+        asistente.inicializar()
         yield
 
     api = FastAPI(title="Agenda del consultorio", lifespan=lifespan)
     web = Path(__file__).resolve().parent / "web"
     api.mount("/web", StaticFiles(directory=web), name="web")
+    def enviar_demo(contacto, texto):
+        if not contacto.startswith("demo:"):
+            raise HTTPException(503, "WhatsApp no está configurado.")
+
+    api.include_router(rutas_chat(asistente, enviar_demo))
 
     @api.get("/", include_in_schema=False)
     def panel():

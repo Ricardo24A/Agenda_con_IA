@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b2828">
   <title>Agenda con IA · Recepción</title>
   <link rel="stylesheet" href="/web/style.css">
-  <script type="module" src="/web/app.js"></script>
+  <script type="module" src="/web/chat.js"></script>
 </head>
 <body>
 <div class="layout">
@@ -17,6 +17,8 @@
     </a>
     <nav aria-label="Módulos">
       <a class="nav-link" href="#agenda" data-view="agenda"><span aria-hidden="true">▦</span> Agenda</a>
+      <a class="nav-link" href="#conversaciones" data-view="conversaciones"><span aria-hidden="true">▤</span> Conversaciones</a>
+      <a class="nav-link" href="#simulador" data-view="simulador"><span aria-hidden="true">▷</span> Simulador</a>
       <a class="nav-link" href="#configuracion" data-view="configuracion"><span aria-hidden="true">⚙</span> Configuración</a>
     </nav>
     <div class="side-footer"><span class="side-avatar" aria-hidden="true">R</span><span>Recepción<small>Consultorio piloto</small></span></div>
@@ -58,6 +60,43 @@
               <div id="bloqueos"></div>
             </section>
           </aside>
+        </div>
+      </section>
+      <section id="vista-simulador" hidden>
+        <div class="page-heading"><div><h1>Simulador</h1><p>Prueba la conversación con citas ficticias desde el punto de vista del paciente.</p></div></div>
+        <div class="chat-layout">
+          <section class="card">
+            <header class="card-head inline-heading chat-head"><div><h2>Asistente de citas</h2><small id="sim-estado">Asistente de prueba</small></div><button class="small secondary" type="button" id="sim-refrescar">Actualizar</button></header>
+            <div class="chat-messages" id="sim-mensajes" role="log" aria-label="Mensajes de prueba" aria-live="polite"></div>
+            <form class="chat-compose" id="sim-form">
+              <input type="text" id="sim-texto" placeholder="Escribe un mensaje…" aria-label="Mensaje de prueba" required maxlength="500">
+              <button class="primary" id="sim-enviar">Enviar</button>
+            </form>
+          </section>
+          <aside class="card compact">
+            <h2>Mensajes para probar</h2>
+            <div class="examples" id="sim-sugerencias">
+              <button type="button" class="secondary" data-texto="Quiero una limpieza el próximo lunes">Reservar una limpieza</button>
+              <button type="button" class="secondary" data-texto="Quiero reprogramar mi cita">Reprogramar mi cita</button>
+              <button type="button" class="secondary" data-texto="Quiero cancelar mi cita">Cancelar mi cita</button>
+              <button type="button" class="secondary" data-texto="Recepción">Hablar con recepción</button>
+            </div>
+            <button type="button" class="secondary" id="sim-nuevo">Nueva conversación</button>
+          </aside>
+        </div>
+      </section>
+      <section id="vista-conversaciones" hidden>
+        <div class="page-heading"><div><h1>Conversaciones</h1><p>Revisa los mensajes y atiende los casos que necesitan a recepción.</p></div><button id="bandeja-refrescar" type="button" class="secondary">Actualizar</button></div>
+        <div class="chat-layout inbox">
+          <section class="card"><div class="card-head"><h2>Bandeja</h2></div><div id="conversaciones-lista"></div></section>
+          <section class="card" id="conversacion-activa" hidden>
+            <header class="card-head inline-heading chat-head"><h2 id="conversacion-nombre">Conversación</h2><button id="control-bot" type="button" class="small secondary">Tomar conversación</button></header>
+            <div class="chat-messages" id="bandeja-mensajes" role="log" aria-label="Historial"></div>
+            <form class="chat-compose" id="recepcion-form" hidden>
+              <input type="text" id="recepcion-texto" placeholder="Responder como recepción…" aria-label="Respuesta" required maxlength="500">
+              <button class="primary">Enviar</button>
+            </form>
+          </section>
         </div>
       </section>
       <section id="vista-configuracion" hidden>

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from unittest import TestCase
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -117,3 +118,43 @@ class AgendaTests(TestCase):
         self.assertEqual(self.cliente.patch(f"/citas/{cita.json()['id']}", json={
             "estado": "confirmada",
         }).json()["estado"], "confirmada")
+
+    def test_simulador_reserva_solo_al_confirmar_y_puede_cancelar(self):
+        chat = f"/asistente/{uuid4()}"
+
+        def enviar(texto):
+            respuesta = self.cliente.post(chat, json={"texto": texto})
+            self.assertEqual(respuesta.status_code, 200)
+            return respuesta.json()["respuesta"]
+
+        def citas():
+            return self.cliente.get("/citas", params={"fecha": str(self.fecha)}).json()
+
+        self.assertIn("09:00", enviar(f"Quisiera una limpieza el {self.fecha}"))
+        self.assertIn("nombre", enviar("1"))
+        self.assertIn("Confirma", enviar("Paciente de prueba"))
+        self.assertEqual(citas(), [])
+        self.assertIn("Cita reservada", enviar("sí"))
+        self.assertEqual(citas()[0]["canal"], "simulador")
+        self.assertIn("número", enviar("recordar"))
+        enviar("1")
+        self.assertIn("permiso", enviar("sí"))
+        self.assertTrue(citas()[0]["recordatorio"])
+        self.assertIn("número", enviar("quiero cancelar"))
+        self.assertIn("cancelar", enviar("1"))
+        self.assertIn("cancelada", enviar("sí"))
+        self.assertEqual(citas()[0]["estado"], "cancelada")
+
+    def test_simulador_deriva_a_recepcion_y_permite_responder(self):
+        id_demo = uuid4()
+        chat = f"/asistente/{id_demo}"
+        r = self.cliente.post(chat, json={"texto": "Necesito recepción"})
+        self.assertTrue(r.json()["pendiente"])
+        contacto = self.cliente.get("/conversaciones").json()[0]["contacto"]
+        r = self.cliente.post(f"/conversaciones/{contacto}/responder", json={"texto": "Te atiende recepción."})
+        self.assertEqual(r.status_code, 204)
+        historial = self.cliente.get(chat).json()["mensajes"]
+        self.assertEqual(historial[-1]["origen"], "recepcion")
+        r = self.cliente.post(f"/conversaciones/{contacto}/control", json={"humano": False})
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(self.cliente.get("/conversaciones").json()[0]["pendiente"])
