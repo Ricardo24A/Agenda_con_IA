@@ -55,7 +55,11 @@ h2 { font-size: 1.13rem; letter-spacing: -.022em; }
 .card-head { padding: 18px 19px 13px; }
 .date-head, .inline-heading, .date-tools, .form-actions { display: flex; align-items: center; gap: 8px; }
 .date-head, .inline-heading { justify-content: space-between; }
-.date-tools { flex-shrink: 0; }
+.date-head { flex-wrap: wrap; }
+.date-tools { flex-shrink: 0; flex-wrap: wrap; }
+.view-toggle { display: flex; gap: 3px; }
+.view-toggle [aria-pressed="true"] { background: var(--soft); border-color: #8fc7bd; color: var(--teal); }
+.day-group h3 { margin: 12px 0 0; color: var(--muted); font-size: .9rem; text-transform: capitalize; }
 .card-head h2 { text-transform: capitalize; }
 .muted, .meta { color: var(--muted); font-size: .88rem; }
 .meta { margin-top: 10px; font-size: .82rem; }

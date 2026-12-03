@@ -16,7 +16,7 @@ Si los requisitos ya están instalados, ejecuta `python -m uvicorn app:app --hos
 
 ## Probar por módulos
 
-1. **Agenda.** Selecciona una fecha entre semana, crea una cita ficticia, consulta la disponibilidad, reprograma y cancela. El identificador se conserva al reprogramar y el turno vuelve a estar libre al cancelar. La jornada de ejemplo es de lunes a viernes, de 09:00 a 12:00 y de 14:00 a 17:00, en hora de Ecuador.
+1. **Agenda.** Alterna entre Día y Semana, crea una cita ficticia, consulta la disponibilidad, reprograma y cancela. El identificador se conserva al reprogramar y el turno vuelve a estar libre al cancelar. La jornada de ejemplo es de lunes a viernes, de 09:00 a 12:00 y de 14:00 a 17:00, en hora de Ecuador.
 2. **Configuración.** Edita la duración de un servicio, cambia las horas de atención o agrega un bloqueo desde Agenda. Verifica que el horario desaparece de la disponibilidad.
 3. **Simulador.** Escribe «Quiero una limpieza el próximo lunes», elige un turno, escribe un nombre ficticio y confirma con «sí». Consulta la cita en Agenda. Desde el mismo chat puedes usar «confirmar», «cancelar» o «reprogramar».
 4. **Conversaciones.** Escribe «recepción» en el simulador. Abre la bandeja, responde como recepción y revisa la respuesta en el simulador con **Actualizar**. Usa **Devolver al asistente** para retomar el flujo automático.

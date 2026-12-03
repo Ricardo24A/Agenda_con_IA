@@ -41,6 +41,7 @@ export async function api(url, method = "GET", datos) {
 }
 
 let fecha = fechaEC();
+let semanal = false;
 let versionAgenda = 0;
 let citas = [];
 let servicios = [];
@@ -62,8 +63,10 @@ function ejecutar(tarea) {
   return Promise.resolve().then(tarea).catch((e) => avisar(e.message, true));
 }
 
+const inicioSemana = () => desplazar(fecha, -((fechaUTC(fecha).getUTCDay() + 6) % 7));
+
 function renderSemana() {
-  const lunes = desplazar(fecha, -((fechaUTC(fecha).getUTCDay() + 6) % 7));
+  const lunes = inicioSemana();
   $("#semana").innerHTML = DIA.map((nombre, i) => {
     const dia = desplazar(lunes, i);
     return `<button class="week-day" type="button" data-fecha="${dia}" aria-pressed="${dia === fecha}" aria-label="${esc(titulo(dia))}">${nombre.slice(0, 3)}<strong>${Number(dia.slice(8))}</strong></button>`;
@@ -81,7 +84,7 @@ function renderCitas() {
     ["Citas registradas", citas.length], ["Confirmadas", confirmada],
     ["Por confirmar", reservada], ["Cerradas", cancelada + atendida + ausente],
   ].map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`).join("");
-  $("#citas").innerHTML = citas.map((cita) => {
+  const mostrar = (cita) => {
     const activa = cita.estado === "reservada" || cita.estado === "confirmada";
     const iniciada = new Date(cita.inicio) <= new Date();
     const accion = (estado, titulo, clase = "secondary") =>
@@ -95,21 +98,32 @@ function renderCitas() {
         ${activa && iniciada ? accion("atendida", "Atendida") + accion("ausente", "No asistió") : ""}
         ${activa ? accion("cancelada", "Cancelar", "danger") : ""}
       </div></article>`;
-  }).join("") || '<div class="empty"><strong>No hay citas para este día</strong><p>Crea una cita o elige otra fecha.</p></div>';
+  };
+  const vacio = '<div class="empty"><strong>No hay citas</strong><p>Crea una cita o elige otra fecha.</p></div>';
+  const dias = [...new Set(citas.map((cita) => cita.inicio.slice(0, 10)))];
+  $("#citas").innerHTML = (semanal ? dias.map((dia) =>
+    `<section class="day-group"><h3>${esc(titulo(dia))}</h3>${citas.filter((cita) => cita.inicio.startsWith(dia)).map(mostrar).join("")}</section>`
+  ).join("") : citas.map(mostrar).join("")) || vacio;
 }
 
 export async function cargarAgenda(nueva = fecha) {
   fecha = nueva || fechaEC();
   const actual = ++versionAgenda;
+  const desde = semanal ? inicioSemana() : fecha;
+  const hasta = semanal ? desplazar(desde, 6) : fecha;
+  const dias = semanal ? " · Semana" : " · Día";
   $("#selector-fecha").value = fecha;
-  $("#fecha-titulo").textContent = titulo(fecha);
-  $("#fecha-subtitulo").textContent = fecha === fechaEC() ? "Hoy" : "Agenda del día";
+  $("#fecha-titulo").textContent = semanal ? "Semana del " + titulo(desde) : titulo(fecha);
+  $("#fecha-subtitulo").textContent = (fecha === fechaEC() ? "Hoy" : titulo(fecha)) + dias;
+  $("#vista-dia").setAttribute("aria-pressed", String(!semanal));
+  $("#vista-semana").setAttribute("aria-pressed", String(semanal));
+  $("#stats").setAttribute("aria-label", semanal ? "Resumen semanal" : "Resumen del día");
   renderSemana();
   $("#citas").innerHTML = '<p class="empty">Cargando citas…</p>';
   $("#stats").innerHTML = "";
   $("#bloqueos").innerHTML = "";
   const [lista, bloqueos, catalogo] = await Promise.all([
-    api("/citas?fecha=" + fecha), api("/bloqueos?fecha=" + fecha), api("/servicios?todos=true"),
+    api("/citas?fecha=" + desde + "&hasta=" + hasta), api("/bloqueos?fecha=" + fecha), api("/servicios?todos=true"),
   ]);
   if (actual !== versionAgenda) return;
   citas = lista;
@@ -304,8 +318,14 @@ $("#nuevo-servicio").addEventListener("click", () => editarServicio());
 $("#nueva-cita").addEventListener("click", () => ejecutar(() => editarCita()));
 $("#nuevo-bloqueo").addEventListener("click", editarBloqueo);
 $("#hoy").addEventListener("click", () => ejecutar(() => cargarAgenda(fechaEC())));
-$("#anterior").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, -1))));
-$("#siguiente").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, 1))));
+$("#anterior").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, semanal ? -7 : -1))));
+$("#siguiente").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, semanal ? 7 : 1))));
+for (const [selector, modo] of [["#vista-dia", false], ["#vista-semana", true]]) {
+  $(selector).addEventListener("click", () => {
+    semanal = modo;
+    ejecutar(() => cargarAgenda());
+  });
+}
 $("#selector-fecha").addEventListener("change", (e) => ejecutar(() => cargarAgenda(e.target.value)));
 $("#semana").addEventListener("click", (e) => {
   const boton = e.target.closest("[data-fecha]");
