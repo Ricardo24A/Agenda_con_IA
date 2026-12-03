@@ -1,0 +1,339 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const ZONA = "America/Guayaquil";
+const DIA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const ESTADOS = {
+  reservada: "Reservada", confirmada: "Confirmada", atendida: "Atendida",
+  ausente: "No asistió", cancelada: "Cancelada",
+};
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const esc = (valor) => String(valor ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
+const cal = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit",
+});
+const fechaEC = () => {
+  const partes = Object.fromEntries(cal.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return partes.year + "-" + partes.month + "-" + partes.day;
+};
+const fechaUTC = (fecha) => new Date(fecha + "T12:00:00Z");
+const titulo = (fecha) => fechaUTC(fecha).toLocaleDateString("es-EC", {
+  weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
+});
+const hora = (valor) => valor.slice(11, 16);
+function desplazar(fecha, dias) {
+  const nueva = fechaUTC(fecha);
+  nueva.setUTCDate(nueva.getUTCDate() + dias);
+  return nueva.toISOString().slice(0, 10);
+}
+
+export async function api(url, method = "GET", datos) {
+  const respuesta = await fetch(url, {
+    method, cache: "no-store",
+    ...(datos === undefined ? {} : {
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos),
+    }),
+  });
+  if (!respuesta.ok) {
+    const { detail } = await respuesta.json().catch(() => ({}));
+    const mensaje = typeof detail === "string" ? detail : detail?.[0]?.msg;
+    throw new Error(mensaje || "No se pudo completar la operación.");
+  }
+  return respuesta.status === 204 ? null : respuesta.json();
+}
+
+let fecha = fechaEC();
+let versionAgenda = 0;
+let citas = [];
+let servicios = [];
+let franjas = [];
+let editor = null;
+let idAviso;
+const dialogo = $("#editor");
+
+export function avisar(mensaje, error = false) {
+  const aviso = $("#aviso");
+  aviso.textContent = mensaje;
+  aviso.dataset.error = error;
+  aviso.hidden = false;
+  clearTimeout(idAviso);
+  idAviso = setTimeout(() => { aviso.hidden = true; }, 4500);
+}
+
+function ejecutar(tarea) {
+  return Promise.resolve().then(tarea).catch((e) => avisar(e.message, true));
+}
+
+function renderSemana() {
+  const lunes = desplazar(fecha, -((fechaUTC(fecha).getUTCDay() + 6) % 7));
+  $("#semana").innerHTML = DIA.map((nombre, i) => {
+    const dia = desplazar(lunes, i);
+    return `<button class="week-day" type="button" data-fecha="${dia}" aria-pressed="${dia === fecha}" aria-label="${esc(titulo(dia))}">${nombre.slice(0, 3)}<strong>${Number(dia.slice(8))}</strong></button>`;
+  }).join("");
+}
+
+function renderCitas() {
+  const nombres = new Map(servicios.map((s) => [s.id, s.nombre]));
+  const { confirmada = 0, reservada = 0, cancelada = 0, atendida = 0, ausente = 0 } =
+    citas.reduce((totales, cita) => {
+      totales[cita.estado] = (totales[cita.estado] || 0) + 1;
+      return totales;
+    }, {});
+  $("#stats").innerHTML = [
+    ["Citas registradas", citas.length], ["Confirmadas", confirmada],
+    ["Por confirmar", reservada], ["Cerradas", cancelada + atendida + ausente],
+  ].map(([label, value]) => `<div class="stat"><span>${label}</span><strong>${value}</strong></div>`).join("");
+  $("#citas").innerHTML = citas.map((cita) => {
+    const activa = cita.estado === "reservada" || cita.estado === "confirmada";
+    const iniciada = new Date(cita.inicio) <= new Date();
+    const accion = (estado, titulo, clase = "secondary") =>
+      `<button class="${clase} small" type="button" data-estado="${estado}" data-cita="${cita.id}">${titulo}</button>`;
+    return `<article class="appointment">
+      <div class="appointment-time"><strong>${hora(cita.inicio)}</strong><small>hasta ${hora(cita.fin)}</small></div>
+      <div class="appointment-patient"><strong>${esc(cita.referencia)}</strong><small>${esc(nombres.get(cita.servicio) || cita.servicio)}${cita.canal === "whatsapp" ? " · WhatsApp" : cita.canal === "simulador" ? " · Simulador" : ""}</small></div>
+      <div class="actions"><span class="status ${cita.estado}">${ESTADOS[cita.estado]}</span>
+        ${activa && !iniciada ? `<button class="secondary small" type="button" data-editar="${cita.id}">Mover</button>` : ""}
+        ${cita.estado === "reservada" && !iniciada ? accion("confirmada", "Confirmar") : ""}
+        ${activa && iniciada ? accion("atendida", "Atendida") + accion("ausente", "No asistió") : ""}
+        ${activa ? accion("cancelada", "Cancelar", "danger") : ""}
+      </div></article>`;
+  }).join("") || '<div class="empty"><strong>No hay citas para este día</strong><p>Crea una cita o elige otra fecha.</p></div>';
+}
+
+export async function cargarAgenda(nueva = fecha) {
+  fecha = nueva || fechaEC();
+  const actual = ++versionAgenda;
+  $("#selector-fecha").value = fecha;
+  $("#fecha-titulo").textContent = titulo(fecha);
+  $("#fecha-subtitulo").textContent = fecha === fechaEC() ? "Hoy" : "Agenda del día";
+  renderSemana();
+  $("#citas").innerHTML = '<p class="empty">Cargando citas…</p>';
+  $("#stats").innerHTML = "";
+  $("#bloqueos").innerHTML = "";
+  const [lista, bloqueos, catalogo] = await Promise.all([
+    api("/citas?fecha=" + fecha), api("/bloqueos?fecha=" + fecha), api("/servicios?todos=true"),
+  ]);
+  if (actual !== versionAgenda) return;
+  citas = lista;
+  servicios = catalogo;
+  renderCitas();
+  $("#bloqueos").innerHTML = bloqueos.map((b) => `<div class="simple-row">
+    <div><strong>${esc(b.motivo)}</strong><p class="muted">${hora(b.inicio)}–${hora(b.fin)}</p></div>
+    <button type="button" class="secondary small" data-desbloquear="${b.id}">Quitar</button></div>`).join("") ||
+    '<p class="empty left">Sin bloqueos registrados.</p>';
+}
+
+function renderServicios() {
+  $("#servicios").innerHTML = servicios.map((s) => `<div class="simple-row">
+    <div><strong>${esc(s.nombre)}</strong><p class="muted">${s.duracion_minutos} min · ${s.activo ? "Activo" : "Inactivo"}</p></div>
+    <button type="button" class="secondary small" data-servicio="${esc(s.id)}">Editar</button></div>`).join("") ||
+    '<p class="empty left">Todavía no hay servicios.</p>';
+}
+
+function nuevoTramo(inicio = "09:00", fin = "12:00") {
+  const fila = document.createElement("div");
+  fila.className = "range";
+  fila.innerHTML = `<label>Desde<input type="time" name="desde" value="${esc(inicio)}" required></label>
+    <label>Hasta<input type="time" name="hasta" value="${esc(fin)}" required></label>
+    <button type="button" class="icon-button" aria-label="Quitar tramo" data-quitar-tramo>×</button>`;
+  $("#tramos").append(fila);
+}
+
+function renderTramos() {
+  $("#tramos").replaceChildren();
+  (franjas[Number($("#form-horarios select").value)] || []).forEach((f) => nuevoTramo(f.inicio, f.fin));
+}
+
+async function cargarConfig() {
+  [servicios, franjas] = await Promise.all([api("/servicios?todos=true"), api("/horarios")]);
+  renderServicios();
+  renderTramos();
+}
+
+export const vistas = {
+  agenda: ["Agenda", cargarAgenda],
+  configuracion: ["Configuración", cargarConfig],
+};
+export function cambiarVista() {
+  const hash = location.hash.slice(1);
+  const vista = Object.hasOwn(vistas, hash) ? hash : "agenda";
+  document.querySelectorAll("main .content > section").forEach((seccion) => {
+    seccion.hidden = seccion.id !== "vista-" + vista;
+  });
+  for (const enlace of document.querySelectorAll("[data-view]")) {
+    if (enlace.dataset.view === vista) enlace.setAttribute("aria-current", "page");
+    else enlace.removeAttribute("aria-current");
+  }
+  $("#crumb").textContent = vistas[vista][0];
+  return ejecutar(() => vistas[vista][1]());
+}
+
+export function abrirEditor(tituloDialogo, campos, guardar) {
+  editor = { guardar };
+  $("#editor-titulo").textContent = tituloDialogo;
+  $("#editor-campos").innerHTML = campos;
+  $("#editor-error").textContent = "";
+  $("#editor-submit").disabled = false;
+  dialogo.showModal();
+}
+
+async function slots(cita) {
+  const control = editor;
+  const version = control.version = (control.version || 0) + 1;
+  const form = $("#form-editor");
+  const fechaCita = form.elements.fecha.value;
+  const servicio = form.elements.servicio.value;
+  const select = form.elements.inicio;
+  select.replaceChildren(new Option("Buscando horarios…", ""));
+  $("#editor-submit").disabled = true;
+  $("#editor-error").textContent = "";
+  if (!fechaCita || !servicio) {
+    select.replaceChildren(new Option("Elige fecha y servicio", ""));
+    return;
+  }
+  try {
+    const params = new URLSearchParams({ fecha: fechaCita, servicio, excluir: cita?.id || 0 });
+    const resultado = await api("/disponibilidad?" + params);
+    if (editor !== control || control.version !== version || !dialogo.open) return;
+    select.replaceChildren(new Option(resultado.horarios.length ? "Elige una hora" : "Sin horarios disponibles", ""));
+    for (const inicio of resultado.horarios) {
+      select.add(new Option(hora(inicio), inicio, false, inicio === cita?.inicio));
+    }
+    $("#editor-submit").disabled = !resultado.horarios.length;
+  } catch (e) {
+    if (editor !== control || control.version !== version || !dialogo.open) return;
+    select.replaceChildren(new Option("Horario no disponible", ""));
+    $("#editor-error").textContent = e.message;
+  }
+}
+
+async function editarCita(cita) {
+  const activos = await api("/servicios");
+  const opciones = activos.map((s) => `<option value="${esc(s.id)}" ${s.id === cita?.servicio ? "selected" : ""}>${esc(s.nombre)} · ${s.duracion_minutos} min</option>`);
+  abrirEditor(cita ? "Reprogramar cita" : "Nueva cita", `
+    <label>Nombre o referencia<input name="referencia" required maxlength="80" value="${esc(cita?.referencia)}" placeholder="Nombre de prueba"></label>
+    <label>Servicio<select name="servicio" required><option value="">Selecciona un servicio</option>${opciones.join("")}</select></label>
+    <label>Fecha<input type="date" name="fecha" required min="${fechaEC()}" value="${cita?.inicio.slice(0, 10) || (fecha < fechaEC() ? fechaEC() : fecha)}"></label>
+    <label>Hora (Ecuador)<select name="inicio" required></select></label>`,
+  async (datos) => {
+    await api(cita ? "/citas/" + cita.id : "/citas", cita ? "PUT" : "POST", {
+      referencia: datos.referencia, servicio: datos.servicio, inicio: datos.inicio,
+    });
+    await cargarAgenda(datos.fecha);
+    return cita ? "Cita reprogramada." : "Cita guardada.";
+  });
+  const form = $("#form-editor");
+  for (const campo of ["fecha", "servicio"]) form.elements[campo].addEventListener("change", () => slots(cita));
+  await slots(cita);
+}
+
+function editarBloqueo() {
+  abrirEditor("Bloquear horario", `
+    <label>Motivo<input name="motivo" required maxlength="80" placeholder="Ej. Reunión"></label>
+    <label>Fecha<input type="date" required name="fecha" value="${fecha}"></label>
+    <div class="range"><label>Desde<input type="time" required name="desde" value="09:00"></label>
+    <label>Hasta<input type="time" required name="hasta" value="10:00"></label></div>`,
+  async (datos) => {
+    const tiempo = (hora) => datos.fecha + "T" + hora + ":00-05:00";
+    await api("/bloqueos", "POST", { motivo: datos.motivo, inicio: tiempo(datos.desde), fin: tiempo(datos.hasta) });
+    await cargarAgenda(datos.fecha);
+    return "Bloqueo guardado.";
+  });
+}
+
+function editarServicio(servicio) {
+  abrirEditor(servicio ? "Editar servicio" : "Nuevo servicio", `
+    <label>Nombre<input name="nombre" required maxlength="80" value="${esc(servicio?.nombre)}"></label>
+    <label>Duración en minutos<input type="number" name="duracion" required min="15" max="240" value="${servicio?.duracion_minutos || 30}"></label>
+    <label class="check"><input name="activo" type="checkbox" ${servicio?.activo === false ? "" : "checked"}> Visible para nuevas reservas</label>`,
+  async (datos) => {
+    const clave = servicio?.id || "s-" + crypto.randomUUID().slice(0, 23);
+    await api("/servicios/" + clave, "PUT", {
+      nombre: datos.nombre, duracion_minutos: Number(datos.duracion), activo: datos.activo === "on",
+    });
+    await cargarConfig();
+    return "Servicio guardado.";
+  });
+}
+
+$("#form-editor").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const submit = $("#editor-submit");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  editor.busy = true;
+  $("#editor-error").textContent = "";
+  try {
+    const mensaje = await editor.guardar(Object.fromEntries(new FormData(e.currentTarget)));
+    dialogo.close();
+    avisar(mensaje);
+  } catch (error) {
+    $("#editor-error").textContent = error.message;
+  } finally {
+    editor.busy = false;
+    submit.disabled = false;
+  }
+});
+dialogo.addEventListener("click", (e) => {
+  if (e.target.closest("[data-close]") && !editor?.busy) dialogo.close();
+});
+dialogo.addEventListener("cancel", (e) => {
+  if (editor?.busy) e.preventDefault();
+});
+$("#form-horarios select").replaceChildren(...DIA.map((nombre, i) => new Option(nombre, i)));
+$("#form-horarios select").addEventListener("change", renderTramos);
+$("#nuevo-tramo").addEventListener("click", () => nuevoTramo());
+$("#tramos").addEventListener("click", (e) => {
+  if (e.target.closest("[data-quitar-tramo]")) e.target.closest(".range").remove();
+});
+$("#form-horarios").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  ejecutar(async () => {
+    const datos = [...form.querySelectorAll(".range")].map((fila) => ({
+      inicio: $('input[name="desde"]', fila).value, fin: $('input[name="hasta"]', fila).value,
+    }));
+    await api("/horarios/" + form.elements.dia.value, "PUT", datos);
+    await cargarConfig();
+    avisar("Horario actualizado.");
+  });
+});
+$("#servicios").addEventListener("click", (e) => {
+  const boton = e.target.closest("[data-servicio]");
+  if (boton) editarServicio(servicios.find((s) => s.id === boton.dataset.servicio));
+});
+$("#nuevo-servicio").addEventListener("click", () => editarServicio());
+$("#nueva-cita").addEventListener("click", () => ejecutar(() => editarCita()));
+$("#nuevo-bloqueo").addEventListener("click", editarBloqueo);
+$("#hoy").addEventListener("click", () => ejecutar(() => cargarAgenda(fechaEC())));
+$("#anterior").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, -1))));
+$("#siguiente").addEventListener("click", () => ejecutar(() => cargarAgenda(desplazar(fecha, 1))));
+$("#selector-fecha").addEventListener("change", (e) => ejecutar(() => cargarAgenda(e.target.value)));
+$("#semana").addEventListener("click", (e) => {
+  const boton = e.target.closest("[data-fecha]");
+  if (boton) ejecutar(() => cargarAgenda(boton.dataset.fecha));
+});
+$("#citas").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b?.dataset.editar) ejecutar(() => editarCita(citas.find((c) => c.id === Number(b.dataset.editar))));
+  if (!b?.dataset.estado) return;
+  if (b.dataset.estado === "cancelada" && !window.confirm("¿Cancelar esta cita y liberar el turno?")) return;
+  ejecutar(async () => {
+    b.disabled = true;
+    try {
+      await api("/citas/" + b.dataset.cita, "PATCH", { estado: b.dataset.estado });
+      await cargarAgenda();
+      avisar("Estado actualizado.");
+    } finally {
+      b.disabled = false;
+    }
+  });
+});
+$("#bloqueos").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-desbloquear]");
+  if (b) ejecutar(async () => {
+    await api("/bloqueos/" + b.dataset.desbloquear, "DELETE");
+    await cargarAgenda();
+    avisar("Bloqueo quitado.");
+  });
+});
+window.addEventListener("hashchange", cambiarVista);
+cambiarVista();

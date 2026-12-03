@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Path as PathParam
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from agenda import Agenda, ZONA
@@ -56,6 +58,12 @@ def crear_app(ruta: Path) -> FastAPI:
         yield
 
     api = FastAPI(title="Agenda del consultorio", lifespan=lifespan)
+    web = Path(__file__).resolve().parent / "web"
+    api.mount("/web", StaticFiles(directory=web), name="web")
+
+    @api.get("/", include_in_schema=False)
+    def panel():
+        return FileResponse(web / "index.html")
 
     @api.get("/servicios")
     def servicios(todos: bool = False):

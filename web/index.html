@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2828">
+  <title>Agenda con IA · Recepción</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script type="module" src="/web/app.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="#agenda" aria-label="Agenda con IA, inicio">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 3v6m8-6v6M4 11h16m-11 4h6m-3-3v6"/></svg></span>
+      <span>Agenda con IA<small>Recepción digital</small></span>
+    </a>
+    <nav aria-label="Módulos">
+      <a class="nav-link" href="#agenda" data-view="agenda"><span aria-hidden="true">▦</span> Agenda</a>
+      <a class="nav-link" href="#configuracion" data-view="configuracion"><span aria-hidden="true">⚙</span> Configuración</a>
+    </nav>
+    <div class="side-footer"><span class="side-avatar" aria-hidden="true">R</span><span>Recepción<small>Consultorio piloto</small></span></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <span class="breadcrumb">Consultorio <span>/</span> <strong id="crumb">Agenda</strong></span>
+      <span class="mode"><span></span> Piloto local</span>
+    </header>
+    <div class="content">
+      <section id="vista-agenda">
+        <div class="page-heading">
+          <div><h1>Agenda</h1><p id="subtitle">Organiza las citas del consultorio en un solo lugar.</p></div>
+          <button class="primary" type="button" id="nueva-cita"><span aria-hidden="true">＋</span> Nueva cita</button>
+        </div>
+        <div class="stats" id="stats" aria-label="Resumen del día"></div>
+        <div class="agenda-layout">
+          <section class="card">
+            <div class="card-head date-head">
+              <div><h2 id="fecha-titulo">Citas del día</h2><span class="muted" id="fecha-subtitulo"></span></div>
+              <div class="date-tools">
+                <button class="secondary" type="button" id="hoy">Hoy</button>
+                <button class="icon-button" type="button" id="anterior" aria-label="Día anterior">‹</button>
+                <button class="icon-button" type="button" id="siguiente" aria-label="Día siguiente">›</button>
+              </div>
+            </div>
+            <div id="semana" class="week" aria-label="Días de la semana"></div>
+            <div class="appointment-list" id="citas"></div>
+          </section>
+          <aside class="right-stack">
+            <section class="card compact">
+              <h2>Ir a una fecha</h2>
+              <label class="field-label" for="selector-fecha">Fecha de la agenda</label>
+              <input type="date" id="selector-fecha" aria-label="Fecha de la agenda">
+              <p class="meta">Hora local · Ecuador (UTC−5)</p>
+            </section>
+            <section class="card compact">
+              <div class="inline-heading"><h2>Bloqueos del día</h2><button class="small secondary" type="button" id="nuevo-bloqueo">Agregar</button></div>
+              <div id="bloqueos"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+      <section id="vista-configuracion" hidden>
+        <div class="page-heading"><div><h1>Configuración</h1><p>Ajusta el catálogo y las horas en que se pueden reservar citas.</p></div></div>
+        <div class="settings-layout">
+          <section class="card compact">
+            <div class="inline-heading"><h2>Servicios</h2><button class="small secondary" type="button" id="nuevo-servicio">Agregar servicio</button></div>
+            <div id="servicios"></div>
+          </section>
+          <section class="card compact">
+            <h2>Horario semanal</h2>
+            <p class="muted">Los días sin tramos permanecen cerrados.</p>
+            <form id="form-horarios">
+              <label>Día<select name="dia"></select></label>
+              <div id="tramos"></div>
+              <div class="form-actions"><button type="button" class="secondary" id="nuevo-tramo">Agregar tramo</button><button class="primary">Guardar horario</button></div>
+            </form>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="aviso" role="status" aria-live="polite" hidden></div>
+<dialog id="editor">
+  <form id="form-editor">
+    <div class="dialog-head"><h2 id="editor-titulo"></h2><button class="icon-button" type="button" data-close aria-label="Cerrar">×</button></div>
+    <div id="editor-campos"></div>
+    <p class="error" id="editor-error" role="alert"></p>
+    <div class="form-actions"><button type="button" class="secondary" data-close>Volver</button><button class="primary" type="submit" id="editor-submit">Guardar</button></div>
+  </form>
+</dialog>
+</body>
+</html>
