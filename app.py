@@ -1,5 +1,8 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, time
+import logging
+import os
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -7,10 +10,13 @@ from fastapi import FastAPI, HTTPException, Path as PathParam
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from starlette.concurrency import run_in_threadpool
 
+from acceso import proteger_panel
 from agenda import Agenda, ZONA
 from asistente import Asistente
 from chat_api import rutas_chat
+from whatsapp import WhatsApp, rutas_whatsapp
 
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -54,21 +60,43 @@ def rango(fecha: date, hasta: date | None) -> date:
 def crear_app(ruta: Path) -> FastAPI:
     agenda = Agenda(ruta)
     asistente = Asistente(agenda)
+    canal = WhatsApp(asistente)
+    password = os.getenv("AGENDA_PANEL_PASSWORD", "")
+    if canal.activo and not password:
+        raise ValueError("Configura AGENDA_PANEL_PASSWORD para activar WhatsApp.")
+    finalizar = asyncio.Event()
+
+    async def procesar_whatsapp():
+        while not finalizar.is_set():
+            try:
+                await run_in_threadpool(canal.procesar)
+            except Exception:
+                logging.getLogger(__name__).exception("Falló el procesamiento de la cola de WhatsApp.")
+            try:
+                await asyncio.wait_for(finalizar.wait(), timeout=2)
+            except TimeoutError:
+                pass
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         agenda.inicializar()
         asistente.inicializar()
-        yield
+        canal.inicializar()
+        finalizar.clear()
+        tarea = asyncio.create_task(procesar_whatsapp()) if canal.activo else None
+        try:
+            yield
+        finally:
+            finalizar.set()
+            if tarea:
+                await tarea
 
     api = FastAPI(title="Agenda del consultorio", lifespan=lifespan)
+    proteger_panel(api, password)
     web = Path(__file__).resolve().parent / "web"
     api.mount("/web", StaticFiles(directory=web), name="web")
-    def enviar_demo(contacto, texto):
-        if not contacto.startswith("demo:"):
-            raise HTTPException(503, "WhatsApp no está configurado.")
-
-    api.include_router(rutas_chat(asistente, enviar_demo))
+    api.include_router(rutas_chat(asistente, canal.enviar))
+    api.include_router(rutas_whatsapp(canal))
 
     @api.get("/", include_in_schema=False)
     def panel():
