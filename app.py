@@ -1,178 +1,127 @@
-"""Agenda local de un consultorio con un solo recurso disponible."""
-
-from contextlib import asynccontextmanager, closing
-from datetime import date, datetime, time, timedelta
+from contextlib import asynccontextmanager
+from datetime import date, time
 from pathlib import Path
-import sqlite3
-from typing import Annotated
-from zoneinfo import ZoneInfo
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException
-from pydantic import AwareDatetime, BaseModel, StringConstraints
+from fastapi import FastAPI, HTTPException, Path as PathParam
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+
+from agenda import Agenda, ZONA
 
 
-ZONA = ZoneInfo("America/Guayaquil")
-PASO = timedelta(minutes=30)
-HORARIO = ((time(9), time(12)), (time(14), time(17)))
-SERVICIOS = {
-    "revision": ("Revisión", 30),
-    "limpieza": ("Limpieza", 45),
-}
+Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Clave = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")]
 
 
 class Reserva(BaseModel):
-    servicio: str
+    servicio: Clave
     inicio: AwareDatetime
-    referencia: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
-    ]
+    referencia: Texto
 
 
-def conectar(ruta: Path) -> sqlite3.Connection:
-    conexion = sqlite3.connect(ruta, timeout=5)
-    conexion.row_factory = sqlite3.Row
-    return conexion
+class Servicio(BaseModel):
+    nombre: Texto
+    duracion_minutos: int = Field(ge=15, le=240)
+    activo: bool = True
 
 
-def inicializar(ruta: Path) -> None:
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    with closing(conectar(ruta)) as conexion, conexion:
-        conexion.execute("""
-            CREATE TABLE IF NOT EXISTS citas (
-                id INTEGER PRIMARY KEY,
-                servicio TEXT NOT NULL,
-                referencia TEXT NOT NULL,
-                inicio TEXT NOT NULL,
-                fin TEXT NOT NULL,
-                estado TEXT NOT NULL CHECK (estado IN ('reservada', 'cancelada'))
-            )
-        """)
-        conexion.execute("""
-            CREATE INDEX IF NOT EXISTS citas_activas_inicio
-            ON citas (inicio) WHERE estado = 'reservada'
-        """)
+class Franja(BaseModel):
+    inicio: time
+    fin: time
 
 
-def duracion(servicio: str) -> timedelta:
-    if servicio not in SERVICIOS:
-        raise HTTPException(404, "Servicio no encontrado.")
-    return timedelta(minutes=SERVICIOS[servicio][1])
+class Bloqueo(BaseModel):
+    inicio: AwareDatetime
+    fin: AwareDatetime
+    motivo: Texto
 
 
-def horarios_del_dia(fecha: date, duracion_cita: timedelta):
-    if fecha.weekday() >= 5:
-        return
-    for apertura, cierre in HORARIO:
-        inicio = datetime.combine(fecha, apertura, ZONA)
-        limite = datetime.combine(fecha, cierre, ZONA)
-        while inicio + duracion_cita <= limite:
-            yield inicio
-            inicio += PASO
+class Estado(BaseModel):
+    estado: Literal["reservada", "confirmada", "atendida", "ausente", "cancelada"]
 
 
-def citas_del_dia(conexion: sqlite3.Connection, fecha: date) -> list[sqlite3.Row]:
-    inicio = datetime.combine(fecha, time.min, ZONA)
-    fin = inicio + timedelta(days=1)
-    return conexion.execute(
-        "SELECT * FROM citas WHERE inicio >= ? AND inicio < ? ORDER BY inicio, id",
-        (inicio.isoformat(), fin.isoformat()),
-    ).fetchall()
+def rango(fecha: date, hasta: date | None) -> date:
+    fin = hasta or fecha
+    if not 0 <= (fin - fecha).days <= 30:
+        raise HTTPException(422, "El rango debe abarcar entre 1 y 31 días.")
+    return fin
 
 
 def crear_app(ruta: Path) -> FastAPI:
+    agenda = Agenda(ruta)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        inicializar(ruta)
+        agenda.inicializar()
         yield
 
-    api = FastAPI(title="Agenda del consultorio · Prueba local", lifespan=lifespan)
+    api = FastAPI(title="Agenda del consultorio", lifespan=lifespan)
 
     @api.get("/servicios")
-    def listar_servicios():
-        return [
-            {"id": clave, "nombre": nombre, "duracion_minutos": minutos}
-            for clave, (nombre, minutos) in SERVICIOS.items()
-        ]
+    def servicios(todos: bool = False):
+        return agenda.servicios(todos)
+
+    @api.put("/servicios/{clave}", status_code=204)
+    def guardar_servicio(clave: Clave, servicio: Servicio):
+        agenda.guardar_servicio(clave, servicio.nombre, servicio.duracion_minutos, servicio.activo)
+
+    @api.get("/horarios")
+    def horarios():
+        return agenda.franjas()
+
+    @api.put("/horarios/{dia}", status_code=204)
+    def guardar_horarios(dia: Annotated[int, PathParam(ge=0, le=6)], franjas: list[Franja]):
+        valores = []
+        for franja in franjas:
+            if any(t.tzinfo or t.second or t.microsecond for t in (franja.inicio, franja.fin)):
+                raise HTTPException(422, "Ingresa horas locales con precisión de minutos.")
+            if franja.inicio >= franja.fin:
+                raise HTTPException(422, "La apertura debe ser anterior al cierre.")
+            valores.append((franja.inicio.isoformat(timespec="minutes"), franja.fin.isoformat(timespec="minutes")))
+        valores.sort()
+        if any(anterior[1] > siguiente[0] for anterior, siguiente in zip(valores, valores[1:])):
+            raise HTTPException(422, "Los tramos de atención se cruzan.")
+        agenda.actualizar_franjas(dia, valores)
+
+    @api.get("/bloqueos")
+    def bloqueos(fecha: date, hasta: date | None = None):
+        return agenda.bloqueos(fecha, rango(fecha, hasta))
+
+    @api.post("/bloqueos", status_code=201)
+    def bloquear(bloqueo: Bloqueo):
+        if bloqueo.fin <= bloqueo.inicio:
+            raise HTTPException(422, "El fin del bloqueo debe ser posterior al inicio.")
+        if any(t.second or t.microsecond for t in (bloqueo.inicio, bloqueo.fin)):
+            raise HTTPException(422, "Usa horas con precisión de minutos.")
+        return agenda.bloquear(bloqueo.inicio, bloqueo.fin, bloqueo.motivo)
+
+    @api.delete("/bloqueos/{bloqueo_id}", status_code=204)
+    def quitar_bloqueo(bloqueo_id: int):
+        agenda.quitar_bloqueo(bloqueo_id)
 
     @api.get("/disponibilidad")
-    def disponibilidad(fecha: date, servicio: str):
-        duracion_cita = duracion(servicio)
-        with closing(conectar(ruta)) as conexion:
-            ocupados = [
-                (datetime.fromisoformat(cita["inicio"]), datetime.fromisoformat(cita["fin"]))
-                for cita in citas_del_dia(conexion, fecha)
-                if cita["estado"] == "reservada"
-            ]
-        ahora = datetime.now(ZONA)
-        return {
-            "fecha": fecha,
-            "servicio": servicio,
-            "horarios": [
-                inicio
-                for inicio in horarios_del_dia(fecha, duracion_cita)
-                if inicio > ahora
-                and not any(
-                    inicio < fin_ocupado and inicio + duracion_cita > inicio_ocupado
-                    for inicio_ocupado, fin_ocupado in ocupados
-                )
-            ],
-        }
+    def disponibilidad(fecha: date, servicio: str, excluir: int = 0):
+        return {"fecha": fecha, "servicio": servicio, "horarios": agenda.disponibilidad(fecha, servicio, excluir)}
 
     @api.get("/citas")
-    def listar_citas(fecha: date):
-        with closing(conectar(ruta)) as conexion:
-            return [dict(cita) for cita in citas_del_dia(conexion, fecha)]
+    def listar_citas(fecha: date, hasta: date | None = None):
+        return agenda.citas(fecha, rango(fecha, hasta))
 
     @api.post("/citas", status_code=201)
     def reservar(reserva: Reserva):
-        duracion_cita = duracion(reserva.servicio)
-        inicio = reserva.inicio.astimezone(ZONA)
-        if inicio not in horarios_del_dia(inicio.date(), duracion_cita):
-            raise HTTPException(422, "El inicio o la duración no encajan en el horario.")
+        return agenda.reservar(reserva.servicio, reserva.inicio, reserva.referencia)
 
-        inicio_iso = inicio.isoformat()
-        fin_iso = (inicio + duracion_cita).isoformat()
-        with closing(conectar(ruta)) as conexion, conexion:
-            # Serializa la verificación y la escritura incluso con dos solicitudes a la vez.
-            conexion.execute("BEGIN IMMEDIATE")
-            if inicio <= datetime.now(ZONA):
-                raise HTTPException(422, "La cita debe ser futura.")
-            cruce = conexion.execute(
-                """
-                SELECT 1 FROM citas
-                WHERE estado = 'reservada' AND inicio < ? AND fin > ?
-                LIMIT 1
-                """,
-                (fin_iso, inicio_iso),
-            ).fetchone()
-            if cruce is not None:
-                raise HTTPException(409, "El horario ya está ocupado.")
-            cursor = conexion.execute(
-                """
-                INSERT INTO citas (servicio, referencia, inicio, fin, estado)
-                VALUES (?, ?, ?, ?, 'reservada')
-                """,
-                (reserva.servicio, reserva.referencia, inicio_iso, fin_iso),
-            )
-            return {
-                "id": cursor.lastrowid,
-                "servicio": reserva.servicio,
-                "referencia": reserva.referencia,
-                "inicio": inicio_iso,
-                "fin": fin_iso,
-                "estado": "reservada",
-            }
+    @api.put("/citas/{cita_id}")
+    def mover(cita_id: int, reserva: Reserva):
+        return agenda.reservar(reserva.servicio, reserva.inicio, reserva.referencia, cita_id=cita_id)
+
+    @api.patch("/citas/{cita_id}")
+    def estado(cita_id: int, cambio: Estado):
+        return agenda.cambiar_estado(cita_id, cambio.estado)
 
     @api.post("/citas/{cita_id}/cancelar")
     def cancelar(cita_id: int):
-        with closing(conectar(ruta)) as conexion, conexion:
-            cita = conexion.execute(
-                "UPDATE citas SET estado = 'cancelada' WHERE id = ? RETURNING *",
-                (cita_id,),
-            ).fetchone()
-            if cita is None:
-                raise HTTPException(404, "Cita no encontrada.")
-            return dict(cita)
+        return agenda.cambiar_estado(cita_id, "cancelada")
 
     return api
 

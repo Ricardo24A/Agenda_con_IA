@@ -79,3 +79,41 @@ class AgendaTests(TestCase):
         self.assertEqual(self.reservar(f"{self.fecha}T09:00:00").status_code, 422)
         pasada = self.fecha - timedelta(days=7)
         self.assertEqual(self.reservar(f"{pasada}T09:00:00-05:00").status_code, 422)
+
+    def test_reprogramar_no_libera_la_cita_si_el_nuevo_turno_esta_ocupado(self):
+        primera = self.reservar().json()
+        ocupada = f"{self.fecha}T10:00:00-05:00"
+        self.assertEqual(self.reservar(ocupada).status_code, 201)
+        url = f"/citas/{primera['id']}"
+        cambios = {"inicio": ocupada, "referencia": "La misma cita", "servicio": "limpieza"}
+        self.assertEqual(self.cliente.put(url, json=cambios).status_code, 409)
+        self.assertNotIn(self.inicio, self.horarios())
+        cambios["inicio"] = f"{self.fecha}T11:00:00-05:00"
+        movida = self.cliente.put(url, json=cambios)
+        self.assertEqual(movida.status_code, 200)
+        self.assertEqual(movida.json()["id"], primera["id"])
+        self.assertIn(self.inicio, self.horarios())
+
+    def test_configurar_tramos_servicios_y_bloquear(self):
+        dia = self.fecha.weekday()
+        self.assertEqual(self.cliente.put(f"/horarios/{dia}", json=[
+            {"inicio": "09:00", "fin": "11:00"},
+            {"inicio": "10:30", "fin": "11:30"},
+        ]).status_code, 422)
+        self.assertEqual(self.cliente.put(f"/horarios/{dia}", json=[
+            {"inicio": "09:00", "fin": "11:00"},
+        ]).status_code, 204)
+        self.assertEqual(self.cliente.put("/servicios/control", json={
+            "nombre": "Control", "duracion_minutos": 30,
+        }).status_code, 204)
+        bloqueo = self.cliente.post("/bloqueos", json={
+            "inicio": self.inicio, "fin": f"{self.fecha}T09:30:00-05:00", "motivo": "Reunión",
+        })
+        self.assertEqual(bloqueo.status_code, 201)
+        self.assertEqual(self.reservar(servicio="control").status_code, 409)
+        self.assertEqual(self.cliente.delete(f"/bloqueos/{bloqueo.json()['id']}").status_code, 204)
+        cita = self.reservar(servicio="control")
+        self.assertEqual(cita.status_code, 201)
+        self.assertEqual(self.cliente.patch(f"/citas/{cita.json()['id']}", json={
+            "estado": "confirmada",
+        }).json()["estado"], "confirmada")
