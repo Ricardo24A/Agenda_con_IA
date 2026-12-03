@@ -19,6 +19,7 @@
       <a class="nav-link" href="#agenda" data-view="agenda"><span aria-hidden="true">▦</span> Agenda</a>
       <a class="nav-link" href="#conversaciones" data-view="conversaciones"><span aria-hidden="true">▤</span> Conversaciones</a>
       <a class="nav-link" href="#simulador" data-view="simulador"><span aria-hidden="true">▷</span> Simulador</a>
+      <a class="nav-link" href="#recordatorios" data-view="recordatorios"><span aria-hidden="true">◷</span> Recordatorios</a>
       <a class="nav-link" href="#configuracion" data-view="configuracion"><span aria-hidden="true">⚙</span> Configuración</a>
     </nav>
     <div class="side-footer"><span class="side-avatar" aria-hidden="true">R</span><span>Recepción<small>Consultorio piloto</small></span></div>
@@ -96,6 +97,18 @@
               <input type="text" id="recepcion-texto" placeholder="Responder como recepción…" aria-label="Respuesta" required maxlength="500">
               <button class="primary">Enviar</button>
             </form>
+          </section>
+        </div>
+      </section>
+      <section id="vista-recordatorios" hidden>
+        <div class="page-heading"><div><h1>Recordatorios</h1><p>Consulta los recordatorios autorizados y prueba el envío desde el simulador.</p></div><button id="recordatorios-refrescar" type="button" class="secondary">Actualizar</button></div>
+        <div class="chat-layout">
+          <section class="card compact"><h2>Citas próximas</h2><div id="recordatorios-lista"></div></section>
+          <section class="card compact">
+            <h2>Estado de las integraciones</h2>
+            <div class="simple-row"><div><strong>WhatsApp</strong><p class="muted" id="recordatorios-meta"></p></div></div>
+            <div class="simple-row"><div><strong>Cola de mensajes</strong><p class="muted" id="recordatorios-cola"></p></div></div>
+            <div class="simple-row"><div><strong>Asistente</strong><p class="muted" id="recordatorios-ia"></p></div></div>
           </section>
         </div>
       </section>

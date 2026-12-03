@@ -140,10 +140,35 @@ class AgendaTests(TestCase):
         enviar("1")
         self.assertIn("permiso", enviar("sí"))
         self.assertTrue(citas()[0]["recordatorio"])
+        fila = self.cliente.get("/recordatorios").json()["citas"][0]
+        recordatorio = f"/recordatorios/{fila['id']}/simular"
+        for _ in range(2):
+            self.assertEqual(self.cliente.post(recordatorio).status_code, 204)
+        mensajes = self.cliente.get(chat).json()["mensajes"]
+        self.assertEqual(sum(m["texto"].startswith("Recordatorio de prueba") for m in mensajes), 1)
+        self.assertEqual(self.cliente.get("/recordatorios").json()["citas"][0]["estado"], "simulado")
         self.assertIn("número", enviar("quiero cancelar"))
         self.assertIn("cancelar", enviar("1"))
         self.assertIn("cancelada", enviar("sí"))
         self.assertEqual(citas()[0]["estado"], "cancelada")
+
+    def test_reprogramacion_por_chat_conserva_la_misma_cita(self):
+        chat = f"/asistente/{uuid4()}"
+
+        def enviar(texto):
+            return self.cliente.post(chat, json={"texto": texto}).json()["respuesta"]
+
+        for entrada in (f"Quiero una revisión el {self.fecha}", "1", "Caso ficticio", "sí"):
+            enviar(entrada)
+        anterior = self.cliente.get("/citas", params={"fecha": str(self.fecha)}).json()[0]
+        otro_dia = self.fecha + timedelta(days=7)
+        self.assertIn("número", enviar("reprogramar"))
+        self.assertIn("fecha", enviar("1"))
+        self.assertIn("turnos", enviar(str(otro_dia)))
+        self.assertIn("Confirma", enviar("1"))
+        self.assertIn("reprogramada", enviar("sí"))
+        movida = self.cliente.get("/citas", params={"fecha": str(otro_dia)}).json()[0]
+        self.assertEqual(movida["id"], anterior["id"])
 
     def test_simulador_deriva_a_recepcion_y_permite_responder(self):
         id_demo = uuid4()

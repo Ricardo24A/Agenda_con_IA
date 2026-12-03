@@ -16,6 +16,7 @@ from acceso import proteger_panel
 from agenda import Agenda, ZONA
 from asistente import Asistente
 from chat_api import rutas_chat
+from recordatorios import Recordatorios, rutas_recordatorios
 from whatsapp import WhatsApp, rutas_whatsapp
 
 
@@ -61,6 +62,7 @@ def crear_app(ruta: Path) -> FastAPI:
     agenda = Agenda(ruta)
     asistente = Asistente(agenda)
     canal = WhatsApp(asistente)
+    recordatorios = Recordatorios(agenda, canal)
     password = os.getenv("AGENDA_PANEL_PASSWORD", "")
     if canal.activo and not password:
         raise ValueError("Configura AGENDA_PANEL_PASSWORD para activar WhatsApp.")
@@ -70,6 +72,7 @@ def crear_app(ruta: Path) -> FastAPI:
         while not finalizar.is_set():
             try:
                 await run_in_threadpool(canal.procesar)
+                await run_in_threadpool(recordatorios.procesar)
             except Exception:
                 logging.getLogger(__name__).exception("Falló el procesamiento de la cola de WhatsApp.")
             try:
@@ -82,6 +85,7 @@ def crear_app(ruta: Path) -> FastAPI:
         agenda.inicializar()
         asistente.inicializar()
         canal.inicializar()
+        recordatorios.inicializar()
         finalizar.clear()
         tarea = asyncio.create_task(procesar_whatsapp()) if canal.activo else None
         try:
@@ -97,6 +101,7 @@ def crear_app(ruta: Path) -> FastAPI:
     api.mount("/web", StaticFiles(directory=web), name="web")
     api.include_router(rutas_chat(asistente, canal.enviar))
     api.include_router(rutas_whatsapp(canal))
+    api.include_router(rutas_recordatorios(recordatorios))
 
     @api.get("/", include_in_schema=False)
     def panel():

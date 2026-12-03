@@ -1,4 +1,5 @@
 import { api, avisar, cambiarVista, vistas } from "./app.js";
+import "./recordatorios.js";
 
 const $ = (selector) => document.querySelector(selector);
 const guardarId = () => {
