@@ -202,7 +202,11 @@ class Asistente:
         fase = estado.get("fase")
         if fase == "humano":
             return estado, None
-        if re.search(r"\b(recepcion|humano|persona|urgencia|dolor|sangrado|diagnostico)\b", texto):
+        pide_recepcion = bool(re.fullmatch(r"(?:recepcion|humano|persona)[.!?]*", texto) or re.search(
+            r"\b(?:hablar|comunicarme|necesito|quiero|quisiera|pasame|derivame)\b"
+            r".{0,34}\b(?:recepcion|humano|persona)\b", texto
+        ))
+        if pide_recepcion or re.search(r"\b(urgencia|dolor|sangrado|diagnostico)\b", texto):
             return {"fase": "humano"}, "Dejé tu mensaje para recepción. Para atención urgente, llama al consultorio."
         if texto in {"menu", "reiniciar", "volver"}:
             return {}, AYUDA

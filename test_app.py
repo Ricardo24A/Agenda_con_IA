@@ -136,7 +136,7 @@ class AgendaTests(TestCase):
         self.assertIn("09:00", opciones[0]["texto"])
         self.assertIn("nombre", enviar("1"))
         self.assertEqual(self.cliente.get(chat).json()["acciones"], [])
-        self.assertIn("Confirma", enviar("Paciente de prueba"))
+        self.assertIn("Confirma", enviar("Paciente demo de recepción"))
         self.assertEqual([a["valor"] for a in self.cliente.get(chat).json()["acciones"]], ["sí", "no"])
         self.assertEqual(citas(), [])
         self.assertIn("Cita reservada", enviar("sí"))
