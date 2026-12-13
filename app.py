@@ -107,6 +107,10 @@ def crear_app(ruta: Path) -> FastAPI:
     def panel():
         return FileResponse(web / "index.html")
 
+    @api.get("/salud", include_in_schema=False)
+    def salud():
+        return {"aplicacion": "agenda-con-ia", "estado": "lista"}
+
     @api.get("/servicios")
     def servicios(todos: bool = False):
         return agenda.servicios(todos)

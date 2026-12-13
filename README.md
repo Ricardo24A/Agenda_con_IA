@@ -4,6 +4,8 @@ Piloto web para un consultorio pequeño con una recepcionista y una agenda compa
 
 ## Iniciar en Windows
 
+Abre **Iniciar Agenda.cmd** con doble clic. Cuando el panel esté listo, aparecerá en tu navegador. Mantén abierta la ventana de inicio mientras uses la plataforma. Si cierras esa ventana o reinicias Windows, abre el archivo otra vez.
+
 Desde PowerShell en la carpeta del proyecto, con Python 3.13:
 
 ```powershell
