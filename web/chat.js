@@ -1,13 +1,17 @@
-import { api, avisar, cambiarVista, vistas } from "./app.js";
+import { api, avisar, cambiarVista, ejemploReserva, vistas } from "./app.js";
 import "./recordatorios.js";
 
 const $ = (selector) => document.querySelector(selector);
-const guardarId = () => {
-  const actual = localStorage.getItem("agenda-chat-demo");
-  if (actual && /^[0-9a-f-]{36}$/.test(actual)) return actual;
+const crearId = () => {
   const nuevo = crypto.randomUUID();
-  localStorage.setItem("agenda-chat-demo", nuevo);
+  try { localStorage.setItem("agenda-chat-demo", nuevo); } catch { /* La sesión puede vivir en memoria. */ }
   return nuevo;
+};
+const guardarId = () => {
+  let actual;
+  try { actual = localStorage.getItem("agenda-chat-demo"); } catch { return crearId(); }
+  if (actual && /^[0-9a-f-]{36}$/.test(actual)) return actual;
+  return crearId();
 };
 let identificador = guardarId();
 let demosEnCurso = false;
@@ -40,7 +44,19 @@ function renderMensajes(panel, mensajes, saludo) {
 async function cargarSimulador() {
   const id = identificador;
   const datos = await api("/asistente/" + id);
-  if (id === identificador) renderMensajes($("#sim-mensajes"), datos.mensajes, datos.saludo);
+  if (id !== identificador) return;
+  renderMensajes($("#sim-mensajes"), datos.mensajes, datos.saludo);
+  $("#sim-estado").textContent = datos.pendiente ? "En atención de recepción" : "Asistente de prueba";
+  const acciones = $("#sim-acciones");
+  acciones.replaceChildren(...datos.acciones.map(({ valor, texto }) => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "secondary small turno";
+    boton.textContent = texto;
+    boton.dataset.respuesta = valor;
+    return boton;
+  }));
+  acciones.hidden = !datos.acciones.length;
 }
 
 async function simular(texto) {
@@ -49,11 +65,11 @@ async function simular(texto) {
   const boton = $("#sim-enviar");
   boton.disabled = true;
   $("#sim-nuevo").disabled = true;
+  $("#sim-acciones").setAttribute("aria-busy", "true");
   $("#sim-texto").value = texto;
   try {
-    const resultado = await api("/asistente/" + identificador, "POST", { texto });
+    await api("/asistente/" + identificador, "POST", { texto });
     $("#sim-texto").value = "";
-    $("#sim-estado").textContent = resultado.pendiente ? "En atención de recepción" : "Asistente de prueba";
     await cargarSimulador();
   } catch (error) {
     avisar(error.message, true);
@@ -61,6 +77,7 @@ async function simular(texto) {
     demosEnCurso = false;
     boton.disabled = false;
     $("#sim-nuevo").disabled = false;
+    $("#sim-acciones").removeAttribute("aria-busy");
     if (!$("#vista-simulador").hidden) $("#sim-texto").focus();
   }
 }
@@ -123,12 +140,31 @@ $("#sim-form").addEventListener("submit", (evento) => {
   simular($("#sim-texto").value);
 });
 $("#sim-sugerencias").addEventListener("click", (evento) => {
+  const reserva = evento.target.closest("[data-reserva]");
+  if (reserva && !demosEnCurso) {
+    reserva.disabled = true;
+    conAviso(async () => {
+      try {
+        const texto = await ejemploReserva();
+        if (demosEnCurso) return;
+        identificador = crearId();
+        await simular(texto);
+      } finally {
+        reserva.disabled = false;
+      }
+    });
+  }
   const sugerencia = evento.target.closest("[data-texto]");
   if (sugerencia) simular(sugerencia.dataset.texto);
 });
+$("#sim-acciones").addEventListener("click", (evento) => {
+  const opcion = evento.target.closest("[data-respuesta]");
+  if (opcion) simular(opcion.dataset.respuesta);
+});
 $("#sim-nuevo").addEventListener("click", () => {
-  identificador = crypto.randomUUID();
-  localStorage.setItem("agenda-chat-demo", identificador);
+  identificador = crearId();
+  $("#sim-acciones").hidden = true;
+  $("#sim-texto").value = "";
   $("#sim-estado").textContent = "Asistente de prueba";
   conAviso(cargarSimulador);
 });

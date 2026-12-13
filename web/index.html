@@ -3,37 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b2828">
+  <meta name="theme-color" content="#18233b">
   <title>Agenda con IA · Recepción</title>
   <link rel="stylesheet" href="/web/style.css">
   <script type="module" src="/web/chat.js"></script>
 </head>
 <body>
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2m-8 3h2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 15a3 3 0 0 1-3 3H9l-5 3v-6a2 2 0 0 1-1-2V7a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3zM7 9h9m-9 4h6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 9h16c0-1-2-2-2-9M10 21h4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m8 12 3 3 5-6"/><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9m-10 4h4"/><rect x="3" y="4" width="18" height="5" rx="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+</svg>
 <div class="layout">
   <aside class="sidebar">
     <a class="brand" href="#agenda" aria-label="Agenda con IA, inicio">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 3v6m8-6v6M4 11h16m-11 4h6m-3-3v6"/></svg></span>
-      <span>Agenda con IA<small>Recepción digital</small></span>
+      <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+      <span>Agenda con IA<small>Consultorio piloto</small></span>
     </a>
     <nav aria-label="Módulos">
-      <a class="nav-link" href="#agenda" data-view="agenda"><span aria-hidden="true">▦</span> Agenda</a>
-      <a class="nav-link" href="#conversaciones" data-view="conversaciones"><span aria-hidden="true">▤</span> Conversaciones</a>
-      <a class="nav-link" href="#simulador" data-view="simulador"><span aria-hidden="true">▷</span> Simulador</a>
-      <a class="nav-link" href="#recordatorios" data-view="recordatorios"><span aria-hidden="true">◷</span> Recordatorios</a>
-      <a class="nav-link" href="#configuracion" data-view="configuracion"><span aria-hidden="true">⚙</span> Configuración</a>
+      <span class="nav-caption">Recepción</span>
+      <a class="nav-link" href="#agenda" data-view="agenda"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg> Agenda</a>
+      <a class="nav-link" href="#conversaciones" data-view="conversaciones"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> Conversaciones</a>
+      <a class="nav-link" href="#recordatorios" data-view="recordatorios"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> Recordatorios</a>
+      <span class="nav-caption">Herramientas</span>
+      <a class="nav-link" href="#simulador" data-view="simulador"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> Simulador</a>
+      <a class="nav-link" href="#configuracion" data-view="configuracion"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg> Configuración</a>
     </nav>
-    <div class="side-footer"><span class="side-avatar" aria-hidden="true">R</span><span>Recepción<small>Consultorio piloto</small></span></div>
+    <div class="side-footer"><span class="side-avatar" aria-hidden="true">R</span><span>Recepción<small>Espacio de trabajo</small></span></div>
   </aside>
   <main>
     <header class="topbar">
-      <span class="breadcrumb">Consultorio <span>/</span> <strong id="crumb">Agenda</strong></span>
-      <span class="mode"><span></span> Piloto local</span>
+      <span class="breadcrumb"><svg class="icon" aria-hidden="true"><use href="#i-panel"/></svg> Consultorio <span>/</span> <strong id="crumb">Agenda</strong></span>
+      <span class="mode" id="conexion" role="status"><span></span> Conectando</span>
     </header>
     <div class="content">
       <section id="vista-agenda">
-        <div class="page-heading">
-          <div><h1>Agenda</h1><p id="subtitle">Organiza las citas del consultorio en un solo lugar.</p></div>
-          <button class="primary" type="button" id="nueva-cita"><span aria-hidden="true">＋</span> Nueva cita</button>
+        <div class="page-heading hero">
+          <div class="hero-copy">
+            <p class="hero-date" id="fecha-portada"></p>
+            <h1>Agenda del consultorio</h1>
+            <p>Revisa tus turnos, confirma asistencias y encuentra espacios libres.</p>
+            <div class="hero-actions">
+              <button class="primary" type="button" id="nueva-cita"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Nueva cita</button>
+              <a href="#simulador" class="hero-link"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> Probar el asistente</a>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="art-orbit"></div>
+            <div class="art-calendar"><div class="art-binding"></div><div class="art-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="art-check"><svg class="icon"><use href="#i-check"/></svg></div>
+          </div>
         </div>
         <div class="stats" id="stats" aria-label="Resumen del día"></div>
         <div class="agenda-layout">
@@ -51,18 +79,34 @@
               </div>
             </div>
             <div id="semana" class="week" aria-label="Días de la semana"></div>
+            <div class="agenda-filtros" aria-label="Filtros de citas">
+              <div class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="buscar-cita" aria-label="Buscar cita por nombre o servicio" placeholder="Buscar cita…"></div>
+              <select id="filtrar-estado" aria-label="Filtrar por estado">
+                <option value="">Todos los estados</option><option value="reservada">Por confirmar</option>
+                <option value="confirmada">Confirmadas</option><option value="atendida">Atendidas</option>
+                <option value="ausente">No asistió</option><option value="cancelada">Canceladas</option>
+              </select>
+            </div>
             <div class="appointment-list" id="citas"></div>
           </section>
           <aside class="right-stack">
             <section class="card compact">
-              <h2>Ir a una fecha</h2>
+              <div class="inline-heading"><h2>Disponibilidad</h2><svg class="icon aside-icon" aria-hidden="true"><use href="#i-clock"/></svg></div>
               <label class="field-label" for="selector-fecha">Fecha de la agenda</label>
               <input type="date" id="selector-fecha" aria-label="Fecha de la agenda">
-              <p class="meta">Hora local · Ecuador (UTC−5)</p>
+              <label class="field-label" for="servicio-disponible">Servicio</label>
+              <select id="servicio-disponible"><option value="">Cargando servicios…</option></select>
+              <div id="turnos-rapidos" class="turnos-rapidos" aria-live="polite"></div>
+              <p class="meta">Hora local de Ecuador</p>
             </section>
             <section class="card compact">
-              <div class="inline-heading"><h2>Bloqueos del día</h2><button class="small secondary" type="button" id="nuevo-bloqueo">Agregar</button></div>
+              <div class="inline-heading"><h2>Bloqueos</h2><button class="small secondary" type="button" id="nuevo-bloqueo" aria-label="Agregar bloqueo"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Agregar</button></div>
               <div id="bloqueos"></div>
+            </section>
+            <section class="card compact prueba-card">
+              <div class="inline-heading"><h2>Prueba del piloto</h2><svg class="icon aside-icon" aria-hidden="true"><use href="#i-spark"/></svg></div>
+              <p>Simula una reserva, deriva el chat a recepción y prueba el recordatorio.</p>
+              <a class="secondary prueba-link" href="#simulador">Abrir simulador</a>
             </section>
           </aside>
         </div>
@@ -73,6 +117,7 @@
           <section class="card">
             <header class="card-head inline-heading chat-head"><div><h2>Asistente de citas</h2><small id="sim-estado">Asistente de prueba</small></div><button class="small secondary" type="button" id="sim-refrescar">Actualizar</button></header>
             <div class="chat-messages" id="sim-mensajes" role="log" aria-label="Mensajes de prueba" aria-live="polite"></div>
+            <div class="chat-actions" id="sim-acciones" aria-label="Respuestas sugeridas" hidden></div>
             <form class="chat-compose" id="sim-form">
               <input type="text" id="sim-texto" placeholder="Escribe un mensaje…" aria-label="Mensaje de prueba" required maxlength="500">
               <button class="primary" id="sim-enviar">Enviar</button>
@@ -81,11 +126,12 @@
           <aside class="card compact">
             <h2>Mensajes para probar</h2>
             <div class="examples" id="sim-sugerencias">
-              <button type="button" class="secondary" data-texto="Quiero una limpieza el próximo lunes">Reservar una limpieza</button>
+              <button type="button" class="secondary" data-reserva>Nueva prueba de reserva</button>
               <button type="button" class="secondary" data-texto="Quiero reprogramar mi cita">Reprogramar mi cita</button>
               <button type="button" class="secondary" data-texto="Quiero cancelar mi cita">Cancelar mi cita</button>
               <button type="button" class="secondary" data-texto="Recepción">Hablar con recepción</button>
             </div>
+            <p class="meta" id="sim-ayuda">Una reserva hecha aquí aparece en la agenda.</p>
             <button type="button" class="secondary" id="sim-nuevo">Nueva conversación</button>
           </aside>
         </div>
@@ -138,7 +184,7 @@
   </main>
 </div>
 <div id="aviso" role="status" aria-live="polite" hidden></div>
-<dialog id="editor">
+<dialog id="editor" aria-labelledby="editor-titulo">
   <form id="form-editor">
     <div class="dialog-head"><h2 id="editor-titulo"></h2><button class="icon-button" type="button" data-close aria-label="Cerrar">×</button></div>
     <div id="editor-campos"></div>
